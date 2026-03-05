@@ -1,4 +1,4 @@
-﻿import { getToken } from "./auth";
+import { getToken } from "./auth";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
 
@@ -27,20 +27,30 @@ export type UploadInitResponse = {
   objectKey: string;
 };
 
+type AuthResponse = { accessToken: string; tokenType: string };
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const token = getToken();
+  const headers: Record<string, string> = {
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(init?.headers ? (init.headers as Record<string, string>) : {}),
+  };
+
+  if (init?.body && !headers["Content-Type"]) {
+    headers["Content-Type"] = "application/json";
+  }
+
   const res = await fetch(`${API_BASE}${path}`, {
     ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(init?.headers ?? {}),
-    },
+    headers,
   });
+
   if (!res.ok) {
     const text = await res.text();
     throw new Error(text || `HTTP ${res.status}`);
   }
+
+  if (res.status === 204) return {} as T;
   return res.json() as Promise<T>;
 }
 
@@ -48,11 +58,22 @@ export async function health() {
   return request<{ ok: boolean }>("/api/health");
 }
 
-export async function register(email: string, password: string) {
-  return request<{ accessToken: string; tokenType: string }>("/api/auth/register", {
+export async function register(email: string, password: string): Promise<AuthResponse> {
+  return request<AuthResponse>("/api/auth/register", {
     method: "POST",
     body: JSON.stringify({ email, password }),
   });
+}
+
+export async function login(email: string, password: string): Promise<AuthResponse> {
+  return request<AuthResponse>("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email, password }),
+  });
+}
+
+export async function logout() {
+  return request<{ ok: boolean }>("/api/auth/logout", { method: "POST" });
 }
 
 export async function me() {

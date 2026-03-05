@@ -1,4 +1,4 @@
-﻿from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field
 
 from app.models import VideoStatus
 
@@ -16,6 +16,10 @@ class LoginIn(BaseModel):
 class AuthOut(BaseModel):
     accessToken: str
     tokenType: str = "bearer"
+
+
+class LogoutOut(BaseModel):
+    ok: bool = True
 
 
 class MeOut(BaseModel):

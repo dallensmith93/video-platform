@@ -37,11 +37,9 @@ class FakeQueue:
 
 @pytest.fixture(autouse=True)
 def reset_db():
-    if TEST_DB.exists():
-        TEST_DB.unlink()
+    Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
     yield
-    Base.metadata.drop_all(bind=engine)
 
 
 @pytest.fixture()

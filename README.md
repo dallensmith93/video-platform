@@ -1,6 +1,6 @@
-﻿# Video Platform Monorepo
+# Video Platform Monorepo
 
-Minimal vertical slice for a YouTube-like platform.
+Minimal vertical slice for a creator-focused platform.
 
 ## Layout
 - `apps/web` React + Vite + TypeScript UI
@@ -15,7 +15,7 @@ cd infra
 docker-compose up -d
 ```
 
-2. Start API (new terminal):
+2. Start API:
 ```bash
 cd apps/api
 cp .env.example .env
@@ -23,7 +23,7 @@ pip install -e .[dev]
 uvicorn app.main:app --reload --port 8000
 ```
 
-3. Start worker (new terminal):
+3. Start worker:
 ```bash
 cd apps/worker
 cp .env.example .env
@@ -31,7 +31,7 @@ pip install -e .
 python -m worker.main
 ```
 
-4. Start web (new terminal):
+4. Start web:
 ```bash
 cd apps/web
 cp .env.example .env
@@ -41,28 +41,38 @@ npm run dev
 
 Open:
 - Web: `http://localhost:5173`
-- API: `http://localhost:8000/api/health`
-- MinIO Console: `http://localhost:9001` (minioadmin / minioadmin)
+- API health: `http://localhost:8000/api/health`
+- MinIO Console: `http://localhost:9001`
 
-## End-to-End Flow
-1. Upload page calls `POST /api/uploads/init` and gets `{ videoId, uploadUrl, objectKey }`.
-2. Browser uploads file directly to MinIO via `PUT uploadUrl`.
-3. UI calls `POST /api/uploads/complete` with metadata.
-4. API sets video to `PROCESSING` and enqueues Redis job `{ videoId, objectKey }`.
-5. Worker downloads original, runs ffmpeg to HLS + thumbnail, uploads `processed/{videoId}/...`, updates DB to `READY`.
-6. Watch page `GET /api/videos/{id}` receives `hlsMasterUrl` and plays with `hls.js`.
+## Auth Flow
+- `POST /api/auth/register` creates account and returns JWT: `{ accessToken, tokenType }`
+- `POST /api/auth/login` returns JWT
+- `POST /api/auth/logout` requires auth and returns `{ ok: true }` (JWT is stateless; client clears token)
+- `GET /api/me` requires auth and restores session user
+
+Protected route behavior:
+- `/upload` is protected in frontend and redirects to `/login` when logged out.
+- Feed/watch/search remain public.
+
+## Session Storage
+- Token is stored in local storage key `vp_token`.
+- On app load, frontend calls `/api/me` if token exists.
+- If `/api/me` fails, token is cleared and user is treated as logged out.
 
 ## API Contract (UI-facing)
-- `POST /api/uploads/init` -> `{ "videoId": "...", "uploadUrl": "...", "objectKey": "originals/{videoId}/{filename}" }`
-- `POST /api/uploads/complete` body `{ videoId, objectKey, title, description, visibility }` -> `{ "ok": true }`
+- `POST /api/uploads/init` -> `{ videoId, uploadUrl, objectKey }`
+- `POST /api/uploads/complete` body `{ videoId, objectKey, title, description, visibility }` -> `{ ok: true }`
 - `GET /api/videos/{id}`
   - `READY`: `{ id, title, description, status, channelId, views, createdAt, hlsMasterUrl, thumbnailUrl }`
   - otherwise: `{ id, title, description, status, channelId, views, createdAt }`
-- `GET /api/feed?cursor=&limit=` -> `{ "items": Video[], "nextCursor": "..." | null }`
-- `GET /api/search?q=` -> `{ "items": Video[] }`
+- `GET /api/feed` -> `{ items, nextCursor }`
+- `GET /api/search?q=` -> `{ items }`
 
-## Env Vars
+## Env Variables
 ### API (`apps/api/.env`)
+- `JWT_SECRET`
+- `JWT_ALGORITHM`
+- `ACCESS_TOKEN_MINUTES`
 - `DATABASE_URL`
 - `REDIS_URL`
 - `REDIS_QUEUE_KEY`
@@ -73,9 +83,6 @@ Open:
 - `S3_BUCKET`
 - `S3_PUBLIC_BASE_URL`
 - `S3_PRESIGN_EXPIRES_SECONDS`
-- `JWT_SECRET`
-- `JWT_ALGORITHM`
-- `ACCESS_TOKEN_MINUTES`
 - `CORS_ORIGINS`
 
 ### Worker (`apps/worker/.env`)
@@ -91,7 +98,7 @@ Open:
 - `FFPROBE_BIN`
 
 ### Web (`apps/web/.env`)
-- `VITE_API_BASE_URL` (default `http://localhost:8000`)
+- `VITE_API_BASE_URL`
 
 ## Tests
 API tests:
@@ -107,9 +114,3 @@ cd apps/worker
 pip install -e .
 pytest tests/test_jobs.py -q
 ```
-
-## Troubleshooting
-- `ffmpeg` not found: install ffmpeg and set `FFMPEG_BIN` / `FFPROBE_BIN`.
-- MinIO auth or bucket errors: verify `minioadmin/minioadmin` and that `videos` bucket exists (docker compose creates it).
-- Redis connection refused: ensure `docker-compose up -d` is running and `REDIS_URL` is `redis://localhost:6379/0`.
-- HLS playback fails: check worker uploaded `processed/{videoId}/master.m3u8` and API returns `hlsMasterUrl` for `READY` videos.

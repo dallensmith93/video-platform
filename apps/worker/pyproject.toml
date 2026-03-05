@@ -1,0 +1,16 @@
+﻿[project]
+name = "video-platform-worker"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+  "boto3>=1.35.20",
+  "redis>=5.1.1",
+  "sqlalchemy>=2.0.35",
+  "psycopg[binary]>=3.2.1",
+  "pydantic-settings>=2.5.2"
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.3.0"
+]

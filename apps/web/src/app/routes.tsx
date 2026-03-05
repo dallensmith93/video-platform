@@ -7,13 +7,13 @@ import { Channel } from "../pages/Channel";
 import { Search } from "../pages/Search";
 import { Login } from "../pages/Login";
 import { Signup } from "../pages/Signup";
+import { Shorts } from "../pages/Shorts";
 import { useAuth } from "./auth-context";
 
 function RequireAuth({ children }: { children: JSX.Element }) {
   const { user, loadingSession } = useAuth();
   const location = useLocation();
-
-  if (loadingSession) return <p>Restoring session…</p>;
+  if (loadingSession) return <p>Restoring session...</p>;
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   return children;
 }
@@ -24,14 +24,8 @@ export function AppRoutes() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/watch/:id" element={<Watch />} />
-        <Route
-          path="/upload"
-          element={
-            <RequireAuth>
-              <Upload />
-            </RequireAuth>
-          }
-        />
+        <Route path="/shorts" element={<Shorts />} />
+        <Route path="/upload" element={<RequireAuth><Upload /></RequireAuth>} />
         <Route path="/channel/:id" element={<Channel />} />
         <Route path="/search" element={<Search />} />
         <Route path="/login" element={<Login />} />
